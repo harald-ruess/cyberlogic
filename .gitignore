@@ -1,0 +1,10 @@
+build/
+bin/
+*.o
+*.a
+*.so
+keys/
+*.sk
+*.sock
+*.mdb
+core
