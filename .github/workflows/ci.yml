@@ -1,0 +1,19 @@
+name: C Build & Sanitizer CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Compile with ASan and UBSan
+        run: make CC=${{ matrix.cc }} SANITIZE=1 all
+      - name: Run core unit tests and multi-agent port/heartbeat test
+        run: make CC=${{ matrix.cc }} SANITIZE=1 test

@@ -7,4 +7,5 @@ keys/
 *.sk
 *.sock
 *.mdb
+*.dSYM/
 core
