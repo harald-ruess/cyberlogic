@@ -15,7 +15,15 @@ P2=$!
 ./bin/cyberlogicd --id alice  --port 19103 --seed-port 19101 --seed-port 19102 --run-ms 1200 >"$LOG3" 2>&1 &
 P3=$!
 
-wait "$P1" "$P2" "$P3"
+status=0
+wait "$P1" || status=1
+wait "$P2" || status=1
+wait "$P3" || status=1
+
+if [ "$status" -ne 0 ]; then
+    cat "$LOG1" "$LOG2" "$LOG3"
+    exit 1
+fi
 
 cat "$LOG1" "$LOG2" "$LOG3"
 

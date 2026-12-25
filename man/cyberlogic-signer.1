@@ -1,0 +1,44 @@
+.Dd December 25, 2026
+.Dt CYBERLOGIC-SIGNER 1
+.Os
+.Sh NAME
+.Nm cyberlogic-signer
+.Nd development signer placeholder
+.Sh SYNOPSIS
+.Nm
+.Op Fl -id Ar name
+.Op Fl -self-test
+.Sh DESCRIPTION
+The current
+.Nm
+program is a development skeleton and does not provide a socket, load a
+durable key, or connect to an HSM.
+.Pp
+With
+.Fl -self-test ,
+it initializes a deterministic test signer and prints a self-test message.
+.Pp
+Without that option it prints an initialization message and exits.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl -id Ar name
+Select the displayed principal name; the default is
+.Li agent_default .
+.It Fl -self-test
+Run the local deterministic signer self-test and exit.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SECURITY
+The self-test uses a fixed development seed.
+.Pp
+The default repository signer is not a production digital signature, so do
+not use it for authorization, identity, or trusted time.
+.Pp
+Do not pass production key material to this program.
+.Pp
+Production use requires a reviewed HSM-backed ML-DSA signer service.
+.Sh SEE ALSO
+.Pa cyberlogicd.1 ,
+.Pa cl_time_service.3 ,
+.Pa docs/SECURITY.md

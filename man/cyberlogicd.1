@@ -1,0 +1,61 @@
+.Dd December 25, 2026
+.Dt CYBERLOGICD 1
+.Os
+.Sh NAME
+.Nm cyberlogicd
+.Nd local peer discovery and liveness prototype
+.Sh SYNOPSIS
+.Nm
+.Op Fl -id Ar name
+.Op Fl -port Ar port
+.Op Fl -mcast Ar IPv4:port
+.Op Fl -seed-port Ar port
+.Op Fl -run-ms Ar milliseconds
+.Sh DESCRIPTION
+.Nm
+binds TCP and UDP sockets on the selected port and sends or receives UDP
+discovery beacons and peer ping messages.
+.Pp
+It maintains a bounded in-memory peer table.
+.Pp
+It does not serve proof requests, authenticate peers, or establish that
+advertised capabilities are true.
+.Pp
+Without
+.Fl -run-ms ,
+the daemon runs until it receives
+.Dv SIGINT
+or
+.Dv SIGTERM .
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl -id Ar name
+Set the local agent identifier; the current prototype stores at most 31 bytes
+in the beacon identifier.
+.It Fl -port Ar port
+Set the UDP and TCP listening port; the default is 9001.
+.It Fl -mcast Ar IPv4:port
+Set the UDP multicast address and port; the default is
+.Li 239.255.67.76:9000 .
+.It Fl -seed-port Ar port
+Send a beacon to a localhost UDP seed port; this option may be repeated and
+the current implementation stores up to 16 seed ports.
+.It Fl -run-ms Ar milliseconds
+Exit after the given duration; zero means run until a termination signal.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SECURITY
+Discovery beacons and peer addresses are unauthenticated.
+.Pp
+Bloom-filter capabilities are hints only.
+.Pp
+Use this program only for local development and isolated tests; do not expose
+it as a trusted Cyberlogic network service.
+.Pp
+The current command-line parser is a prototype, not a hardened configuration
+parser.
+.Sh SEE ALSO
+.Pa cyberlogic-signer.1 ,
+.Pa cl_time_service.3 ,
+.Pa docs/SECURITY.md

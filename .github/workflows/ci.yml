@@ -10,6 +10,8 @@ jobs:
       matrix:
         cc: [gcc, clang]
     steps:
+      - name: Install documentation checker
+        run: sudo apt-get update && sudo apt-get install -y mandoc
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -17,3 +19,5 @@ jobs:
         run: make CC=${{ matrix.cc }} SANITIZE=1 all
       - name: Run core unit tests and multi-agent port/heartbeat test
         run: make CC=${{ matrix.cc }} SANITIZE=1 test
+      - name: Check manual pages and documentation links
+        run: make man-check docs-check

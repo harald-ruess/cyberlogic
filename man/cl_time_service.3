@@ -1,0 +1,49 @@
+.Dd December 25, 2026
+.Dt CL_TIME_SERVICE 3
+.Os
+.Sh NAME
+.Nm cl_time_service_init ,
+.Nm cl_time_issue ,
+.Nm cl_time_verify ,
+.Nm cl_time_system_clock
+.Nd nonce-bound local time-attestation API
+.Sh LIBRARY
+Cyberlogic C library interfaces
+.Sh SYNOPSIS
+.In cl_time.h
+.Ft cl_time_status_t
+.Fn cl_time_service_init "cl_time_service_t *service" "const char *principal" "const cl_signer_ops_t *signer_ops" "void *signer_ctx" "cl_time_clock_fn clock_now" "void *clock_ctx"
+.Ft cl_time_status_t
+.Fn cl_time_issue "cl_time_service_t *service" "const uint8_t nonce[CL_TIME_NONCE_BYTES]" "cl_time_attestation_t *out"
+.Ft cl_time_status_t
+.Fn cl_time_verify "const cl_pubkey_t *public_key" "const cl_signer_ops_t *signer_ops" "const uint8_t expected_nonce[CL_TIME_NONCE_BYTES]" "const cl_time_attestation_t *attestation"
+.Ft int
+.Fn cl_time_system_clock "void *ctx" "int64_t *seconds" "uint32_t *nanoseconds"
+.Sh DESCRIPTION
+.Fn cl_time_service_init
+binds a service principal to an injected signer and clock. The signer public key principal must match the configured principal.
+.Pp
+.Fn cl_time_issue
+accepts a fixed 32-byte request nonce, obtains wall-clock seconds and nanoseconds, assigns the next process-local sequence, and signs a ground Cyberlogic claim containing all fields. The sequence is consumed only after successful signing.
+.Pp
+.Fn cl_time_verify
+checks the public-key length and identity, timestamp bounds, sequence, exact expected request nonce, and signature over the reconstructed claim. It does not decide acceptable clock skew, policy trust, global freshness, or replay state across requests.
+.Pp
+.Fn cl_time_system_clock
+reads
+.Dv CLOCK_REALTIME .
+Applications may inject a different clock for tests or a separately qualified time source.
+.Sh RETURN VALUES
+Functions return
+.Dv CL_TIME_OK
+on success and a value from
+.Vt cl_time_status_t
+on error. Clock, signing, verification, invalid-argument, and sequence exhaustion errors are distinct.
+.Sh THREAD SAFETY
+Calls that issue timestamps on a shared service instance must be serialized by the caller so sequence assignment and signing remain ordered.
+.Sh SECURITY CONSIDERATIONS
+The request nonce must be unique and unpredictable; the caller maintains pending-request and replay state. The sequence is not durable and resets when the process restarts. The host wall clock is not qualified by this module. The default development signer is not cryptographic. This API is not a network server and is not suitable for production trusted time without a qualified clock, durable anti-rollback state, and a production signer.
+.Sh SEE ALSO
+.Pa cyberlogicd.1 ,
+.Pa cyberlogic-signer.1 ,
+.Pa docs/TIME_SERVICE.md
