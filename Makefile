@@ -110,7 +110,7 @@ dist: clean
 	git archive --format=tar --prefix="cyberlogic-$(VERSION)/" -o \
 		"$(BUILD_DIR)/cyberlogic-$(VERSION).tar" HEAD
 	gzip -n -f "$(BUILD_DIR)/cyberlogic-$(VERSION).tar"
-	shasum -a 256 "$(BUILD_DIR)/cyberlogic-$(VERSION).tar.gz" > \
+	LC_ALL=C shasum -a 256 "$(BUILD_DIR)/cyberlogic-$(VERSION).tar.gz" > \
 		"$(BUILD_DIR)/cyberlogic-$(VERSION).tar.gz.sha256"
 
 clean:
