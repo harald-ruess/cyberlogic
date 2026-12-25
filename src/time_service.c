@@ -37,6 +37,7 @@ cl_time_status_t cl_time_service_init(cl_time_service_t *service,
     memset(&public_key,0,sizeof(public_key));
     size_t key_name_len=0;
     if (signer_ops->export_pubkey(signer_ctx,&public_key)!=0 ||
+        public_key.pk_len==0 || public_key.pk_len>sizeof(public_key.pk) ||
         !bounded_cstr_len(public_key.principal_name,
                           sizeof(public_key.principal_name),&key_name_len) ||
         key_name_len!=n || memcmp(public_key.principal_name,principal,n)!=0)
@@ -154,6 +155,7 @@ cl_time_status_t cl_time_verify(const cl_pubkey_t *public_key,
     size_t principal_len=0, key_name_len=0;
     if (!public_key || !signer_ops || !signer_ops->verify_claim ||
         !expected_nonce || !attestation ||
+        public_key->pk_len==0 || public_key->pk_len>sizeof(public_key->pk) ||
         !bounded_cstr_len(attestation->principal,sizeof(attestation->principal),
                           &principal_len) ||
         !bounded_cstr_len(public_key->principal_name,

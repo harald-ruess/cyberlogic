@@ -88,6 +88,10 @@ int main(void) {
     ok &= check(cl_time_verify(&wrong_key,cl_default_signer_ops(),nonce,
                                &attestation)==CL_TIME_VERIFY_ERROR,
                 "reject key registered to another principal");
+    wrong_key=signer.pub; wrong_key.pk_len=sizeof(wrong_key.pk)+1U;
+    ok &= check(cl_time_verify(&wrong_key,cl_default_signer_ops(),nonce,
+                               &attestation)==CL_TIME_INVALID_ARGUMENT,
+                "reject malformed public-key length");
 
     fake.seconds++;
     ok &= check(cl_time_issue(&service,nonce,&attestation)==CL_TIME_OK &&
