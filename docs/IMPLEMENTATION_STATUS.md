@@ -21,8 +21,9 @@ a production authorization or evidence system.
   archive/install targets, and documentation link checks.
 - Started Phase 0 implementation: specified the v1 proof/envelope boundary
   and added a strict outer-envelope validator. It enforces magic/version,
-  exact five-record order, flags, input length, and a 16 MiB body cap. This
-  does not yet decode payload fields or check a logical proof.
+  exact five-record order, flags, input length, and a 16 MiB body cap. A
+  second entry point also checks the statement blob length and request
+  principal layout. It does not yet parse terms, manifests, or logical proofs.
 - Started Phase 1 kernel hardening: unification now enforces compatible sorts
   and rolls all tentative bindings back if a compound unification fails.
   Quantifier nodes now have a constructor, scoped groundness handling, and

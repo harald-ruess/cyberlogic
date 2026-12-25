@@ -34,4 +34,8 @@ typedef struct {
 cl_envelope_status_t cl_envelope_validate(const uint8_t *bytes, size_t len,
                                            cl_envelope_view_t *out_view);
 
+/* Also validate the fixed Statement and RequestBinding payload layouts. */
+cl_envelope_status_t cl_envelope_validate_bindings(
+    const uint8_t *bytes, size_t len, cl_envelope_view_t *out_view);
+
 #endif

@@ -50,3 +50,35 @@ cl_envelope_status_t cl_envelope_validate(const uint8_t *bytes, size_t len,
     out_view->body_len = body_len;
     return CL_ENVELOPE_OK;
 }
+
+static int valid_principal(const uint8_t *name, size_t len) {
+    if (len == 0U || len > 63U) return 0;
+    for (size_t i = 0; i < len; ++i) {
+        uint8_t c = name[i];
+        if (!((c >= (uint8_t)'a' && c <= (uint8_t)'z') ||
+              (c >= (uint8_t)'A' && c <= (uint8_t)'Z') ||
+              (c >= (uint8_t)'0' && c <= (uint8_t)'9') || c == (uint8_t)'.' ||
+              c == (uint8_t)'_' || c == (uint8_t)'-')) return 0;
+    }
+    return 1;
+}
+
+cl_envelope_status_t cl_envelope_validate_bindings(
+    const uint8_t *bytes, size_t len, cl_envelope_view_t *out_view) {
+    cl_envelope_view_t local;
+    cl_envelope_view_t *view = out_view ? out_view : &local;
+    cl_envelope_status_t st = cl_envelope_validate(bytes, len, view);
+    if (st != CL_ENVELOPE_OK) return st;
+    const cl_envelope_record_view_t *statement = &view->records[0];
+    if (statement->payload_len < 101U ||
+        read_u32(statement->payload + 96U) != statement->payload_len - 100U)
+        return CL_ENVELOPE_MALFORMED;
+    const cl_envelope_record_view_t *binding = &view->records[1];
+    if (binding->payload_len < 130U) return CL_ENVELOPE_MALFORMED;
+    size_t principal_len = binding->payload[32U];
+    if (principal_len > (size_t)binding->payload_len - 129U ||
+        binding->payload_len != 129U + principal_len ||
+        !valid_principal(binding->payload + 33U, principal_len))
+        return CL_ENVELOPE_MALFORMED;
+    return CL_ENVELOPE_OK;
+}

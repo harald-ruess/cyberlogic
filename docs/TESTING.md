@@ -29,7 +29,8 @@ and clean shutdown. It does not test authenticated message transport.
 - **Man pages:** `mandoc -Tlint` checks syntax and common formatting defects.
 - **Envelope framing:** `tests/test_envelope.c` checks canonical record order,
   exact length accounting, flags, version, truncation, trailing bytes, and
-  oversized declarations. It does not validate record payload semantics.
+  oversized declarations. It also checks statement/request-binding lengths
+  and principal syntax; policy/evidence/certificate payloads remain opaque.
 - **Documentation:** `make docs-check` validates required release files and
   relative links where the simple checker can resolve them.
 - **Sanitizers:** ASan and UBSan run the unit and local integration tests.
