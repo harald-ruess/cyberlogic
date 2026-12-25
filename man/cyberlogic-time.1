@@ -1,0 +1,69 @@
+.Dd December 25, 2026
+.Dt CYBERLOGIC-TIME 1
+.Os
+.Sh NAME
+.Nm cyberlogic-time
+.Nd loopback development time-agent prototype
+.Sh SYNOPSIS
+.Nm
+.Fl -dev-stub
+.Op Fl -id Ar name
+.Op Fl -bind Ar IPv4-address
+.Op Fl -port Ar port
+.Op Fl -run-ms Ar milliseconds
+.Nm
+.Fl -help
+.Nm
+.Fl -version
+.Sh DESCRIPTION
+.Nm
+listens for one framed TCP time request per connection and returns a signed
+time attestation containing the request nonce, principal, timestamp, and
+sequence.
+.Pp
+The only available signer is a deterministic development stub. The program
+therefore requires
+.Fl -dev-stub
+and accepts only IPv4 loopback addresses. It is not trusted time.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl -dev-stub
+Explicitly enable the development signer. No production signer is currently
+available; without this option the program exits without binding a socket.
+.It Fl -id Ar name
+Set the time-agent principal; names are limited to ASCII letters, digits,
+period, underscore, and hyphen and must fit in the fixed principal field.
+.It Fl -bind Ar IPv4-address
+Select an IPv4 loopback address. The default is
+.Li 127.0.0.1 .
+.It Fl -port Ar port
+Select the TCP port in the range 1 through 65535. The default is 9100.
+.It Fl -run-ms Ar milliseconds
+Stop after the specified duration. Zero means run until SIGINT or SIGTERM.
+.It Fl -help
+Print usage and exit.
+.It Fl -version
+Print the build version and exit.
+.El
+.Sh PROTOCOL
+The request is a four-byte big-endian body length followed by exactly 37 bytes:
+.Li CLTR ,
+protocol version 1, and a 32-byte nonce. The response is a four-byte
+big-endian body length followed by
+.Li CLTA ,
+version 1, a 64-byte zero-padded principal, seconds, nanoseconds, sequence,
+signature length, and signature bytes. Each connection carries one request.
+The client must verify the signature and nonce with a trusted key.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SECURITY
+The daemon is loopback-only and uses a fixed development seed. It has no
+production HSM integration, durable sequence checkpoint, clock qualification,
+replicated availability set, or rate-limiting policy. Do not use it for real
+authorization or timestamping. For production, use an HSM-backed ML-DSA signer
+and independently qualified time service after those integrations are
+implemented and reviewed.
+.Sh SEE ALSO
+.Pa cl_time_service.3 ,
+.Pa docs/TIME_SERVICE.md ,
+.Pa docs/BUILTIN_SERVICES.md

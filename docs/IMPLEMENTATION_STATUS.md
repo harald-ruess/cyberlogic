@@ -9,10 +9,16 @@ a production authorization or evidence system.
 
 - Fixed the three-agent test script to wait for each child portably and show
   child logs on failure.
-- Added `cl_time_service`, a bounded local time-attestation core. It binds a
+- Added `cl_time_service`, a bounded time-attestation core. It binds a
   32-byte caller nonce, timestamp, sequence, and signer principal into one
   signed FOHH claim. Tests use an injectable clock and cover tampering,
   principal mismatch, clock failures, nonce mismatch, and sequence bounds.
+- Added a bounded, versioned TCP framing protocol and `cyberlogic-time`
+  development agent. It accepts one nonce request per connection, binds only
+  to IPv4 loopback, and requires explicit `--dev-stub`. Unit and integration
+  tests verify a response and reject an oversized request frame.
+- Added Apache-2.0 licensing, release documentation, manual pages, source
+  archive/install targets, and documentation link checks.
 - Added strict warning, integer-conversion, stack-protector, fortification,
   and sanitizer build settings.
 - Added this status note and the complete phased implementation plan.
@@ -21,9 +27,12 @@ a production authorization or evidence system.
 
 - The default signer is a deterministic development stub, not ML-DSA. The
   signer daemon does not yet provide the HSM-backed IPC signing service.
-- Time service is a local core only. It has no network request/response
-  protocol, durable sequence checkpoint, secure clock qualification, or
-  HSM-backed signer. A process restart resets its sequence.
+- The time agent is a development-only loopback service. It has no durable
+  sequence checkpoint, secure clock qualification, HSM-backed signer,
+  replicated providers, quorum policy, or production rate limits. A process
+  restart resets its sequence. The random, registry, revocation, and file
+  services remain design targets; the current executable set does not provide
+  an always-available service fabric.
 - There is no Cyberlogic source parser/compiler, canonical policy IR compiler,
   general expressive FOHH checker, or termination analyzer yet.
 - The existing prover/checker code is a narrow prototype and does not yet
