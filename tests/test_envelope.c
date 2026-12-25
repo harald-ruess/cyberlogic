@@ -1,0 +1,102 @@
+#include "cl_envelope.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static void write_u16(uint8_t *p, uint16_t n) {
+    p[0] = (uint8_t)(n >> 8);
+    p[1] = (uint8_t)n;
+}
+
+static void write_u32(uint8_t *p, uint32_t n) {
+    p[0] = (uint8_t)(n >> 24);
+    p[1] = (uint8_t)(n >> 16);
+    p[2] = (uint8_t)(n >> 8);
+    p[3] = (uint8_t)n;
+}
+
+static size_t make_valid(uint8_t *buf, size_t cap) {
+    const size_t body_len = CL_ENVELOPE_RECORD_COUNT * 9U;
+    const size_t total = CL_ENVELOPE_HEADER_BYTES + body_len;
+    if (cap < total) return 0U;
+    memset(buf, 0, total);
+    memcpy(buf, "CLPF", 4U);
+    write_u16(buf + 4U, 1U);
+    write_u32(buf + 8U, (uint32_t)body_len);
+    size_t off = CL_ENVELOPE_HEADER_BYTES;
+    for (uint16_t tag = 1U; tag <= CL_ENVELOPE_RECORD_COUNT; ++tag) {
+        write_u16(buf + off, tag);
+        write_u32(buf + off + 4U, 1U);
+        buf[off + CL_ENVELOPE_RECORD_HEADER_BYTES] = (uint8_t)tag;
+        off += 9U;
+    }
+    return total;
+}
+
+static int check(int yes, const char *name) {
+    if (!yes) {
+        (void)fprintf(stderr, "[test_envelope] FAIL: %s\n", name);
+        return 0;
+    }
+    (void)printf("[test_envelope] PASS: %s\n", name);
+    return 1;
+}
+
+int main(void) {
+    uint8_t bytes[128];
+    size_t len = make_valid(bytes, sizeof(bytes));
+    cl_envelope_view_t view;
+    int ok = 1;
+    ok &= check(len != 0U && cl_envelope_validate(bytes, len, &view) ==
+                CL_ENVELOPE_OK && view.version == 1U &&
+                view.records[4].tag == 5U && view.records[4].payload[0] == 5U,
+                "accept canonical envelope and expose bounded record views");
+
+    uint8_t saved = bytes[0];
+    bytes[0] = (uint8_t)'X';
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_MALFORMED,
+                "reject wrong magic");
+    bytes[0] = saved;
+
+    write_u16(bytes + 4U, 2U);
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_UNSUPPORTED,
+                "reject unsupported version distinctly");
+    write_u16(bytes + 4U, 1U);
+
+    write_u16(bytes + 6U, 1U);
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_MALFORMED,
+                "reject nonzero envelope flags");
+    write_u16(bytes + 6U, 0U);
+
+    ok &= check(cl_envelope_validate(bytes, len - 1U, &view) ==
+                CL_ENVELOPE_MALFORMED,
+                "reject truncated envelope");
+    ok &= check(cl_envelope_validate(bytes, len + 1U, &view) ==
+                CL_ENVELOPE_MALFORMED,
+                "reject trailing bytes");
+
+    write_u16(bytes + CL_ENVELOPE_HEADER_BYTES, 2U);
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_MALFORMED,
+                "reject reordered or duplicate records");
+    write_u16(bytes + CL_ENVELOPE_HEADER_BYTES, 1U);
+
+    write_u16(bytes + CL_ENVELOPE_HEADER_BYTES + 2U, 1U);
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_MALFORMED,
+                "reject nonzero record flags");
+    write_u16(bytes + CL_ENVELOPE_HEADER_BYTES + 2U, 0U);
+
+    write_u32(bytes + CL_ENVELOPE_HEADER_BYTES + 4U, UINT32_MAX);
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_MALFORMED,
+                "reject record length beyond remaining input");
+    write_u32(bytes + CL_ENVELOPE_HEADER_BYTES + 4U, 1U);
+
+    write_u32(bytes + 8U, CL_ENVELOPE_MAX_BODY_BYTES + 1U);
+    ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_LIMIT,
+                "reject oversized body before record traversal");
+
+    ok &= check(cl_envelope_validate(NULL, len, &view) ==
+                CL_ENVELOPE_INVALID_ARGUMENT &&
+                cl_envelope_validate(bytes, len, NULL) == CL_ENVELOPE_INVALID_ARGUMENT,
+                "reject null API arguments");
+    return ok ? 0 : 1;
+}

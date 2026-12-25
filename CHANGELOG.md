@@ -5,6 +5,8 @@ development; the entries below do not imply production readiness.
 
 ## 0.2.0-dev
 
+- Specify the version-1 proof and envelope interface and add strict outer
+  envelope framing validation with malformed-input tests.
 - Add nonce-bound in-process time-attestation core and deterministic tests.
 - Add loopback-only `cyberlogic-time` TCP development agent with strict,
   bounded framing and signed response verification tests.

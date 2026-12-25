@@ -27,6 +27,8 @@ and is not trusted time. See
 - A nonce-bound time-attestation core with injectable signer and clock.
 - A framed TCP time-agent prototype for loopback development.
 - Incremental tool-context synchronization prototype.
+- A canonical v1 envelope framing validator with malformed-input tests; the
+  payload codec and logical verifier are still under implementation.
 - Strict compiler warnings, stack protection, fortification in normal builds,
   and AddressSanitizer/UndefinedBehaviorSanitizer builds.
 
@@ -129,13 +131,13 @@ pending rather than changing its logical result.
 ## Source layout
 
 - `include/` — C interfaces for terms, proof search, checking, discovery, and
-  time attestation.
+  time attestation, and the v1 envelope boundary.
 - `src/` — implementation, including the development signer and network demo.
 - `tests/` — unit tests and a local three-agent integration test.
 - `policies/` — experimental policy example(s); no general source compiler is
   included yet.
-- `docs/` — architecture/status, implementation plan, security guidance,
-  testing, release procedure, and time-service contract.
+- `docs/` — architecture/status, implementation plan, interface contract,
+  security guidance, testing, release procedure, and service contracts.
 - `man/` — manual pages for the current daemon, signer, and time API.
 
 ## Release posture

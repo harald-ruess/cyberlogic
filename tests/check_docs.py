@@ -16,6 +16,8 @@ REQUIRED = (
     "docs/BUILTIN_SERVICES.md",
     "docs/IMPLEMENTATION_PLAN.md",
     "docs/IMPLEMENTATION_STATUS.md",
+    "docs/INTERFACE_FREEZE.md",
+    "include/cl_envelope.h",
     "docs/RELEASE.md",
     "docs/SECURITY.md",
     "docs/TESTING.md",

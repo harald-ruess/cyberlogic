@@ -23,10 +23,10 @@ INSTALL_BIN_DIR := $(DESTDIR)$(PREFIX)/bin
 INSTALL_MAN_DIR := $(DESTDIR)$(PREFIX)/share/man
 INSTALL_DOC_DIR := $(DESTDIR)$(PREFIX)/share/doc/cyberlogic
 
-CORE_SRCS := src/sha256.c src/term.c src/checker.c src/prover.c src/sign_ipc.c src/time_service.c src/time_wire.c src/net_bloom.c src/tools/smt_lib2.c
+CORE_SRCS := src/sha256.c src/term.c src/checker.c src/prover.c src/sign_ipc.c src/time_service.c src/time_wire.c src/envelope.c src/net_bloom.c src/tools/smt_lib2.c
 CORE_OBJS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(CORE_SRCS))
 
-BINS := $(BIN_DIR)/cyberlogicd $(BIN_DIR)/cyberlogic-signer $(BIN_DIR)/cyberlogic-time $(BIN_DIR)/test_core $(BIN_DIR)/test_time $(BIN_DIR)/test_time_wire
+BINS := $(BIN_DIR)/cyberlogicd $(BIN_DIR)/cyberlogic-signer $(BIN_DIR)/cyberlogic-time $(BIN_DIR)/test_core $(BIN_DIR)/test_time $(BIN_DIR)/test_time_wire $(BIN_DIR)/test_envelope
 
 .PHONY: all test clean dirs man-check docs-check install uninstall dist
 
@@ -69,10 +69,17 @@ $(BUILD_DIR)/tests_time_wire.o: tests/test_time_wire.c
 $(BIN_DIR)/test_time_wire: $(CORE_OBJS) $(BUILD_DIR)/tests_time_wire.o
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -pthread
 
+$(BUILD_DIR)/tests_envelope.o: tests/test_envelope.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(BIN_DIR)/test_envelope: $(BUILD_DIR)/envelope.o $(BUILD_DIR)/tests_envelope.o | dirs
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
 test: all
 	./$(BIN_DIR)/test_core
 	./$(BIN_DIR)/test_time
 	./$(BIN_DIR)/test_time_wire
+	./$(BIN_DIR)/test_envelope
 	sh tests/run_time_agent.sh
 	sh tests/run_3agents.sh
 
