@@ -52,6 +52,29 @@ int main(void) {
                 view.records[4].tag == 5U && view.records[4].payload[0] == 5U,
                 "accept canonical envelope and expose bounded record views");
 
+    int prefixes_rejected = len != 0U;
+    for (size_t n = 0; n < len; ++n) {
+        if (cl_envelope_validate(bytes, n, &view) != CL_ENVELOPE_MALFORMED) {
+            prefixes_rejected = 0;
+            break;
+        }
+    }
+    ok &= check(prefixes_rejected, "reject every strict prefix of a valid envelope");
+
+    int byte_mutations_safe = 1;
+    for (size_t i = 0; i < len; ++i) {
+        uint8_t mutated[sizeof(bytes)];
+        memcpy(mutated, bytes, len);
+        mutated[i] ^= 0x80U;
+        cl_envelope_status_t mutated_status =
+            cl_envelope_validate(mutated, len, &view);
+        if (mutated_status > CL_ENVELOPE_UNSUPPORTED) {
+            byte_mutations_safe = 0;
+            break;
+        }
+    }
+    ok &= check(byte_mutations_safe, "bound-check single-byte header and record mutations");
+
     uint8_t saved = bytes[0];
     bytes[0] = (uint8_t)'X';
     ok &= check(cl_envelope_validate(bytes, len, &view) == CL_ENVELOPE_MALFORMED,

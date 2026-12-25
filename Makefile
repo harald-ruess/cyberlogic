@@ -42,31 +42,31 @@ $(BUILD_DIR)/%.o: src/%.c
 $(BUILD_DIR)/tests_core.o: tests/test_core.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-$(BIN_DIR)/cyberlogicd: $(CORE_OBJS) $(BUILD_DIR)/net_daemon.o
+$(BIN_DIR)/cyberlogicd: $(CORE_OBJS) $(BUILD_DIR)/net_daemon.o | dirs
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(BIN_DIR)/cyberlogic-signer: $(CORE_OBJS) $(BUILD_DIR)/sign_daemon.o
+$(BIN_DIR)/cyberlogic-signer: $(CORE_OBJS) $(BUILD_DIR)/sign_daemon.o | dirs
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/time_daemon.o: src/time_daemon.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-$(BIN_DIR)/cyberlogic-time: $(CORE_OBJS) $(BUILD_DIR)/time_daemon.o
+$(BIN_DIR)/cyberlogic-time: $(CORE_OBJS) $(BUILD_DIR)/time_daemon.o | dirs
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(BIN_DIR)/test_core: $(CORE_OBJS) $(BUILD_DIR)/tests_core.o
+$(BIN_DIR)/test_core: $(CORE_OBJS) $(BUILD_DIR)/tests_core.o | dirs
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/tests_time.o: tests/test_time.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-$(BIN_DIR)/test_time: $(CORE_OBJS) $(BUILD_DIR)/tests_time.o
+$(BIN_DIR)/test_time: $(CORE_OBJS) $(BUILD_DIR)/tests_time.o | dirs
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/tests_time_wire.o: tests/test_time_wire.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-$(BIN_DIR)/test_time_wire: $(CORE_OBJS) $(BUILD_DIR)/tests_time_wire.o
+$(BIN_DIR)/test_time_wire: $(CORE_OBJS) $(BUILD_DIR)/tests_time_wire.o | dirs
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) -pthread
 
 $(BUILD_DIR)/tests_envelope.o: tests/test_envelope.c

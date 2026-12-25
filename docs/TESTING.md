@@ -17,8 +17,10 @@ and clean shutdown. It does not test authenticated message transport.
 
 ## Test layers
 
-- **Term and proof core:** existing `tests/test_core.c` checks the narrow
-  implemented prover/checker path, tool LCA sync, and Bloom-filter helpers.
+- **Term and proof core:** `tests/test_core.c` checks the narrow implemented
+  prover/checker path, tool LCA sync, Bloom-filter helpers, sorted-unification
+  failure rollback, quantifier scope/groundness, both quantifier introduction
+  rules, and policy-clause identity checks.
 - **Time service:** `tests/test_time.c` uses a deterministic fake clock and
   development signer. It checks nonce binding, claim tampering, identity/key
   mismatch, length/range failures, sequence behavior, and clock/signing errors.

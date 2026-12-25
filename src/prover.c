@@ -16,13 +16,27 @@ void cl_prover_init(cl_prover_t *p, cl_arena_t *arena,
 
 int cl_prover_add_clause(cl_prover_t *p, cl_visibility_t vis,
                          uint16_t num_vars, cl_term_t *head, cl_term_t *body) {
-    if (p->num_clauses >= CL_MAX_CLAUSES) return -1;
-    p->clauses[p->num_clauses++] = (cl_clause_t){
+    if (!p || !head || p->num_clauses >= CL_MAX_CLAUSES ||
+        (vis != CL_VIS_EXPORT && vis != CL_VIS_PRIVATE) || num_vars > 32U ||
+        head->sort != CL_SORT_PROP || (body && body->sort != CL_SORT_PROP)) return -1;
+    uint8_t input[1U + 2U + 32U + 1U + 32U];
+    uint8_t head_hash[CL_HASH_BYTES], body_hash[CL_HASH_BYTES] = {0};
+    if (cl_term_hash(head, head_hash) != 0 ||
+        (body && cl_term_hash(body, body_hash) != 0)) return -1;
+    input[0] = (uint8_t)vis;
+    input[1] = (uint8_t)(num_vars >> 8);
+    input[2] = (uint8_t)num_vars;
+    memcpy(input + 3U, head_hash, CL_HASH_BYTES);
+    input[3U + CL_HASH_BYTES] = body ? 1U : 0U;
+    memcpy(input + 4U + CL_HASH_BYTES, body_hash, CL_HASH_BYTES);
+    cl_clause_t clause = {
         .vis = vis,
         .num_vars = num_vars,
         .head = head,
         .body = body
     };
+    cl_sha256(input, sizeof(input), clause.id);
+    p->clauses[p->num_clauses++] = clause;
     return 0;
 }
 
@@ -30,6 +44,9 @@ static bool occurs_or_escapes(const cl_term_t *var, const cl_term_t *term) {
     term = cl_deref_const(term);
     if (!term) return false;
     if (term == var) return true;
+    if (term->kind == CL_TERM_VAR && var->kind == CL_TERM_VAR &&
+        term->u.var.var_id == var->u.var.var_id &&
+        term->u.var.scope_level == var->u.var.scope_level) return true;
     if (term->kind == CL_TERM_EIGEN && term->u.var.scope_level > var->u.var.scope_level) {
         return true; /* Prevent GENERIC eigenvariable escaping outer existential */
     }
@@ -48,7 +65,12 @@ static bool occurs_or_escapes(const cl_term_t *var, const cl_term_t *term) {
     return false;
 }
 
+static bool sort_compatible(cl_sort_t a, cl_sort_t b) {
+    return a == b || a == CL_SORT_ANY || b == CL_SORT_ANY;
+}
+
 static bool bind_var(cl_prover_t *p, cl_term_t *var, cl_term_t *val) {
+    if (!sort_compatible(var->sort, val->sort)) return false;
     if (occurs_or_escapes(var, val)) return false;
     if (p->trail_top >= CL_MAX_TRAIL) return false;
     var->u.var.binding = val;
@@ -59,11 +81,13 @@ static bool bind_var(cl_prover_t *p, cl_term_t *var, cl_term_t *val) {
     return true;
 }
 
-bool cl_unify(cl_prover_t *p, cl_term_t *a, cl_term_t *b) {
+static bool unify_rec(cl_prover_t *p, cl_term_t *a, cl_term_t *b) {
     a = cl_deref(a);
     b = cl_deref(b);
     if (a == b) return true;
     if (!a || !b) return false;
+    if (!sort_compatible(a->sort, b->sort)) return false;
+    if (cl_term_eq(a, b)) return true;
 
     if (a->kind == CL_TERM_VAR) return bind_var(p, a, b);
     if (b->kind == CL_TERM_VAR) return bind_var(p, b, a);
@@ -75,22 +99,31 @@ bool cl_unify(cl_prover_t *p, cl_term_t *a, cl_term_t *b) {
         case CL_TERM_INT:
             return a->u.int_val == b->u.int_val;
         case CL_TERM_EIGEN:
-            return a->u.var.var_id == b->u.var.var_id;
+            return a->u.var.var_id == b->u.var.var_id &&
+                   a->u.var.scope_level == b->u.var.scope_level;
         case CL_TERM_APP:
             if (a->u.app.arity != b->u.app.arity ||
                 strcmp(a->u.app.functor, b->u.app.functor) != 0) {
                 return false;
             }
             for (uint16_t i = 0; i < a->u.app.arity; ++i) {
-                if (!cl_unify(p, a->u.app.args[i], b->u.app.args[i])) return false;
+                if (!unify_rec(p, a->u.app.args[i], b->u.app.args[i])) return false;
             }
             return true;
         case CL_TERM_ATTEST:
-            return cl_unify(p, a->u.attest.principal, b->u.attest.principal) &&
-                   cl_unify(p, a->u.attest.claim, b->u.attest.claim);
+            return unify_rec(p, a->u.attest.principal, b->u.attest.principal) &&
+                   unify_rec(p, a->u.attest.claim, b->u.attest.claim);
         default:
             return cl_term_eq(a, b);
     }
+}
+
+bool cl_unify(cl_prover_t *p, cl_term_t *a, cl_term_t *b) {
+    if (!p) return false;
+    size_t mark = p->trail_top;
+    if (unify_rec(p, a, b)) return true;
+    cl_trail_unwind(p, mark);
+    return false;
 }
 
 void cl_trail_unwind(cl_prover_t *p, size_t saved_top) {
@@ -117,6 +150,7 @@ static cl_term_t *freshen_term(cl_prover_t *p, const cl_term_t *t,
         case CL_TERM_VAR:
             if (t->u.var.var_id < num_vars) {
                 if (!var_map[t->u.var.var_id]) {
+                    if (p->next_var_id == UINT32_MAX) return NULL;
                     var_map[t->u.var.var_id] = cl_mk_var(
                         p->arena, p->next_var_id++, p->scope_level, t->sort);
                 }
@@ -130,12 +164,18 @@ static cl_term_t *freshen_term(cl_prover_t *p, const cl_term_t *t,
         case CL_TERM_TRUE:
             return cl_mk_true(p->arena);
         case CL_TERM_APP: {
-            cl_term_t *args[16];
-            uint16_t ar = t->u.app.arity <= 16U ? t->u.app.arity : 16U;
-            for (uint16_t i = 0; i < ar; ++i) {
-                args[i] = freshen_term(p, t->u.app.args[i], var_map, num_vars);
+            uint16_t arity = t->u.app.arity;
+            cl_term_t **args = NULL;
+            if (arity != 0U) {
+                args = (cl_term_t **)cl_arena_alloc(
+                    p->arena, sizeof(*args) * arity, sizeof(void *));
+                if (!args) return NULL;
             }
-            return cl_mk_app(p->arena, t->u.app.functor, ar, args, t->sort);
+            for (uint16_t i = 0; i < arity; ++i) {
+                args[i] = freshen_term(p, t->u.app.args[i], var_map, num_vars);
+                if (!args[i]) return NULL;
+            }
+            return cl_mk_app(p->arena, t->u.app.functor, arity, args, t->sort);
         }
         case CL_TERM_AND:
         case CL_TERM_OR:
@@ -148,6 +188,27 @@ static cl_term_t *freshen_term(cl_prover_t *p, const cl_term_t *t,
             return cl_mk_attest(p->arena,
                                 freshen_term(p, t->u.attest.principal, var_map, num_vars),
                                 freshen_term(p, t->u.attest.claim, var_map, num_vars));
+        case CL_TERM_FORALL:
+        case CL_TERM_EXISTS: {
+            uint32_t id = t->u.quant.var_id;
+            uint32_t scope = t->u.quant.var_scope;
+            if (id < num_vars) {
+                if (!var_map[id]) {
+                    if (p->next_var_id == UINT32_MAX) return NULL;
+                    var_map[id] = cl_mk_var(p->arena, p->next_var_id++,
+                                            p->scope_level,
+                                            t->u.quant.var_sort);
+                }
+                if (!var_map[id]) return NULL;
+                cl_term_t *fresh = var_map[id];
+                id = fresh->u.var.var_id;
+                scope = fresh->u.var.scope_level;
+            }
+            cl_term_t *body = freshen_term(p, t->u.quant.body, var_map, num_vars);
+            if (!body) return NULL;
+            return cl_mk_quant(p->arena, t->kind, t->u.quant.var_name, id,
+                               scope, t->u.quant.var_sort, body);
+        }
         default:
             return (cl_term_t *)(uintptr_t)t;
     }
@@ -228,6 +289,53 @@ bool cl_prove(cl_prover_t *p, cl_term_t *goal, bool external_request,
             cl_trail_unwind(p, mark);
             return false;
         }
+        case CL_TERM_FORALL: {
+            if (p->scope_level == UINT32_MAX || p->next_var_id == UINT32_MAX)
+                return false;
+            cl_term_t *eigen = cl_mk_eigen(
+                p->arena, p->next_var_id++, p->scope_level + 1U,
+                goal->u.quant.var_sort);
+            cl_term_t *body = cl_term_substitute_var(
+                p->arena, goal->u.quant.body, goal->u.quant.var_id,
+                goal->u.quant.var_scope, eigen);
+            if (!eigen || !body) return false;
+            uint32_t saved_scope = p->scope_level;
+            p->scope_level++;
+            cl_proof_t *body_proof = NULL;
+            bool proved = cl_prove(p, body, external_request, &body_proof);
+            p->scope_level = saved_scope;
+            if (!proved) return false;
+            cl_proof_t *node = alloc_proof(p->arena, CL_PROOF_FORALL_I, goal);
+            node->u.forall_i.eigen = eigen;
+            node->u.forall_i.body_proof = body_proof;
+            *out_proof = node;
+            return true;
+        }
+        case CL_TERM_EXISTS: {
+            if (p->next_var_id == UINT32_MAX) return false;
+            size_t mark = p->trail_top;
+            cl_term_t *witness_var = cl_mk_var(
+                p->arena, p->next_var_id++, p->scope_level,
+                goal->u.quant.var_sort);
+            cl_term_t *body = cl_term_substitute_var(
+                p->arena, goal->u.quant.body, goal->u.quant.var_id,
+                goal->u.quant.var_scope, witness_var);
+            cl_proof_t *body_proof = NULL;
+            if (witness_var && body &&
+                cl_prove(p, body, external_request, &body_proof)) {
+                cl_term_t *witness = cl_deref(witness_var);
+                if (witness && witness->sort == goal->u.quant.var_sort &&
+                    cl_term_is_ground(witness)) {
+                    cl_proof_t *node = alloc_proof(p->arena, CL_PROOF_EXISTS_I, goal);
+                    node->u.exists_i.witness = witness;
+                    node->u.exists_i.body_proof = body_proof;
+                    *out_proof = node;
+                    return true;
+                }
+            }
+            cl_trail_unwind(p, mark);
+            return false;
+        }
         case CL_TERM_ATTEST: {
             /* Check dynamic assumptions & pre-verified axioms first */
             for (size_t i = 0; i < p->num_hyps; ++i) {
@@ -302,6 +410,7 @@ bool cl_prove(cl_prover_t *p, cl_term_t *goal, bool external_request,
         if (cl_unify(p, head_inst, goal)) {
             if (cl->body == NULL) {
                 cl_proof_t *node = alloc_proof(p->arena, CL_PROOF_CLAUSE_MP, goal);
+                memcpy(node->u.mp.clause_id, cl->id, CL_HASH_BYTES);
                 node->u.mp.clause_head = head_inst;
                 node->u.mp.clause_body = NULL;
                 node->u.mp.body_proof = NULL;
@@ -312,6 +421,7 @@ bool cl_prove(cl_prover_t *p, cl_term_t *goal, bool external_request,
                 cl_proof_t *body_pr = NULL;
                 if (cl_prove(p, body_inst, external_request, &body_pr)) {
                     cl_proof_t *node = alloc_proof(p->arena, CL_PROOF_CLAUSE_MP, goal);
+                    memcpy(node->u.mp.clause_id, cl->id, CL_HASH_BYTES);
                     node->u.mp.clause_head = head_inst;
                     node->u.mp.clause_body = body_inst;
                     node->u.mp.body_proof = body_pr;

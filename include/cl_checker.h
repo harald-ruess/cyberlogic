@@ -18,10 +18,13 @@ typedef enum {
     CL_PROOF_OR_IR     = 5, /* inr(c) : phi1 \/ phi2                         */
     CL_PROOF_IMP_I     = 6, /* \u:D. c : (D => G)                            */
     CL_PROOF_CLAUSE_MP = 7, /* Backchained Horn/Harrop clause head <- body    */
-    CL_PROOF_ATTEST_SIG= 8  /* Modal cut / cryptographic certificate K |> phi */
+    CL_PROOF_ATTEST_SIG= 8, /* Modal cut / cryptographic certificate K |> phi */
+    CL_PROOF_FORALL_I  = 9, /* Eigenvariable introduction                      */
+    CL_PROOF_EXISTS_I  = 10 /* Witness introduction                            */
 } cl_proof_kind_t;
 
 typedef struct cl_proof cl_proof_t;
+struct cl_clause;
 
 struct cl_proof {
     cl_proof_kind_t kind;
@@ -37,6 +40,7 @@ struct cl_proof {
             cl_proof_t      *body_proof;
         } imp;
         struct {
+            uint8_t         clause_id[CL_HASH_BYTES];
             const cl_term_t *clause_head;
             const cl_term_t *clause_body; /* NULL for unit fact */
             cl_proof_t      *body_proof;  /* NULL for unit fact */
@@ -45,6 +49,14 @@ struct cl_proof {
             char           principal_name[64];
             cl_signature_t sig;
         } cert;
+        struct {
+            const cl_term_t *eigen;
+            cl_proof_t *body_proof;
+        } forall_i;
+        struct {
+            const cl_term_t *witness;
+            cl_proof_t *body_proof;
+        } exists_i;
     } u;
 };
 
@@ -53,6 +65,8 @@ typedef struct {
     size_t             num_keys;
     const cl_term_t  **axioms;
     size_t             num_axioms;
+    const struct cl_clause *clauses;
+    size_t                    num_clauses;
 } cl_trust_store_t;
 
 bool cl_check_proof(const cl_trust_store_t *store,

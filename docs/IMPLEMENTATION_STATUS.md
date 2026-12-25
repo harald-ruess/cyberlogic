@@ -23,6 +23,14 @@ a production authorization or evidence system.
   and added a strict outer-envelope validator. It enforces magic/version,
   exact five-record order, flags, input length, and a 16 MiB body cap. This
   does not yet decode payload fields or check a logical proof.
+- Started Phase 1 kernel hardening: unification now enforces compatible sorts
+  and rolls all tentative bindings back if a compound unification fails.
+  Quantifier nodes now have a constructor, scoped groundness handling, and
+  deterministic serialization. The local prover/checker handle universal
+  eigenvariable introduction and existential witnesses. Clause proof nodes
+  must name a clause in the verifier's policy context; the checker validates
+  the instantiated head and body. Alpha-canonical term decoding remains
+  missing.
 - Added strict warning, integer-conversion, stack-protector, fortification,
   and sanitizer build settings.
 - Added this status note and the complete phased implementation plan.

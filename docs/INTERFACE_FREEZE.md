@@ -86,6 +86,86 @@ records, nonzero flags, trailing bytes, noncanonical term encodings, and
 length/count/depth violations are rejected before semantic checking. Lengths
 are exact: no record may have ignored suffix bytes.
 
+All digests below are 32-byte SHA-256 values over the domain-separated
+canonical value named by the field. A length-prefixed blob is `length:u32`
+followed by exactly that many bytes. A principal is `length:u8` followed by
+1–63 ASCII identifier bytes. Every integer field is big-endian as above.
+
+```text
+Statement := semantics_id[32] verifier_id[32] signature_digest[32]
+             conclusion:blob
+
+RequestBinding := request_id[32] requester:principal nonce[32]
+                  scope_digest[32] policy_snapshot_digest[32]
+
+PolicyManifest := entry_count:u32 Entry[entry_count]
+Entry := principal policy_version_id[32] commitment[32]
+         predecessor_version_id[32] compiler_semantics_id[32]
+         activation_start:i64 activation_end:i64 publication_signature:blob
+
+EvidenceManifest := entry_count:u32 Evidence[entry_count]
+Evidence := kind:u16 contract_digest[32] provider:principal
+            provider_version[32] request_digest[32] result_digest[32]
+            typed_evidence:blob
+
+Certificate := root_node:Node
+Node := constructor_id:u16 payload_length:u32 payload[payload_length]
+```
+
+Policy entries are sorted by `(principal, policy_version_id)` and unique.
+Evidence entries are sorted by `(kind, provider, request_digest)` and unique.
+Empty manifests encode a zero count and no trailing bytes. Activation
+intervals use Unix seconds and require `start < end`; an unbounded endpoint is
+not encoded in v1. Publication signatures are opaque typed bytes whose
+algorithm and key identity are resolved from the pinned trust configuration.
+
+Canonical term encoding is recursive with no enclosing padding. Every term
+starts with `kind:u8 sort_id:u16`:
+
+```text
+Const    := kind sort_id name_length:u8 name[name_length]
+Int      := kind sort_id value:i64
+Var      := kind sort_id class:u8 (Bound(index:u32) | Free(scope:u32 id:u32))
+Eigen    := kind sort_id proof_scope:u32 eigen_id:u32
+App      := kind sort_id symbol_id[32] arity:u16 Term[arity]
+True     := kind sort_id
+Binary   := kind sort_id Term Term
+Quant    := kind sort_id binder_sort_id:u16 Term
+Attest   := kind sort_id Term Term
+```
+
+`class` is 0 for bound and 1 for free. Bound index zero identifies the most
+recent enclosing quantifier. A bound index must be less than the active
+quantifier depth. `Binary` applies only to `And`, `Or`, and implication;
+`Guard` is an identified extension constructor. `Quant` applies to `Forall`
+and `Exists`. Constructors with unused payload bytes are malformed. Symbol
+IDs resolve through `Sigma`; arity, argument sorts, result sort, binder sort,
+and proposition position are checked against that signature. Named sorts are
+resolved by stable 32-byte IDs; builtin sort IDs are 1 through 5 for
+`PROP`, `PRINCIPAL`, `INT`, `CHAR`, and `LIST` (the list element sort is
+carried by its declared sort ID in `Sigma`).
+
+Every `Node` payload begins with `conclusion:blob`. Constructor-specific
+payloads then follow in premise order. A child is `node_length:u32 Node`.
+`TrueI` has no suffix; `Assume` adds `context_index:u32`; `AndI` adds two
+children; each disjunction introduction adds one child; `ImpI` adds
+`antecedent:blob` and one child; `Clause` adds `clause_id[32]`, a canonical
+substitution, and one body child (unit clauses use the canonical `TrueI`
+child); `ForallI` adds `eigen_scope:u32 eigen_id:u32` and one child;
+`ExistsI` adds `witness:blob` and one child. Evidence constructors add one
+`evidence_index:u32`. `Import` adds `provider:principal request_id[32]
+query_digest[32] substitution_digest[32] policy_snapshot_digest[32]
+child_certificate_digest[32] child`. `SearchComplete` adds
+`finite_scope_digest[32] dependency_count:u32 dependency_id[32]*` with sorted,
+unique IDs. Every node's entire payload must be consumed by its constructor.
+
+A canonical substitution is `entry_count:u32` followed by sorted unique
+entries `scope:u32 variable_id:u32 sort_id:u16 value:blob`. Its value must be
+well-sorted and acyclic. `Clause` substitution keys must match the clause's
+declared schematic variables exactly. `ForallI` eigen identities must be
+fresh in its active context and may not occur in the final theorem or any
+active assumption. Sibling branches are checked under their own contexts.
+
 The public statement binds the conclusion, signature digest, semantics ID,
 and verifier ID. Request binding contains the stable request ID, caller
 principal, query nonce, scope digest, and pinned policy snapshot digest. The

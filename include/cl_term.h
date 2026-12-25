@@ -74,6 +74,7 @@ struct cl_term {
         struct {
             const char *var_name;
             uint32_t    var_id;
+            uint32_t    var_scope;
             cl_sort_t   var_sort;
             cl_term_t  *body;
         } quant;
@@ -93,6 +94,13 @@ cl_term_t *cl_mk_app(cl_arena_t *a, const char *functor, uint16_t arity, cl_term
 cl_term_t *cl_mk_true(cl_arena_t *a);
 cl_term_t *cl_mk_bin(cl_arena_t *a, cl_term_kind_t kind, cl_term_t *lhs, cl_term_t *rhs);
 cl_term_t *cl_mk_attest(cl_arena_t *a, cl_term_t *principal, cl_term_t *claim);
+cl_term_t *cl_mk_quant(cl_arena_t *a, cl_term_kind_t kind,
+                       const char *var_name, uint32_t var_id,
+                       uint32_t var_scope,
+                       cl_sort_t var_sort, cl_term_t *body);
+cl_term_t *cl_term_substitute_var(cl_arena_t *a, const cl_term_t *term,
+                                  uint32_t var_id, uint32_t var_scope,
+                                  const cl_term_t *replacement);
 
 /* Dereference variable binding chain */
 cl_term_t *cl_deref(cl_term_t *t);

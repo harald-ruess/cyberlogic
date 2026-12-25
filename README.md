@@ -29,6 +29,8 @@ and is not trusted time. See
 - Incremental tool-context synchronization prototype.
 - A canonical v1 envelope framing validator with malformed-input tests; the
   payload codec and logical verifier are still under implementation.
+- Sort-aware unification with failure rollback and initial quantifier-term
+  support in the C kernel prototype.
 - Strict compiler warnings, stack protection, fortification in normal builds,
   and AddressSanitizer/UndefinedBehaviorSanitizer builds.
 
