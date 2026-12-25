@@ -19,6 +19,19 @@ a production authorization or evidence system.
   tests verify a response and reject an oversized request frame.
 - Added Apache-2.0 licensing, release documentation, manual pages, source
   archive/install targets, and documentation link checks.
+- Started Phase 0 implementation: specified the v1 proof/envelope boundary
+  and added a strict outer-envelope validator. It enforces magic/version,
+  exact five-record order, flags, input length, and a 16 MiB body cap. A
+  second entry point also checks the statement blob length and request
+  principal layout. It does not yet parse terms, manifests, or logical proofs.
+- Started Phase 1 kernel hardening: unification now enforces compatible sorts
+  and rolls all tentative bindings back if a compound unification fails.
+  Quantifier nodes now have a constructor, scoped groundness handling, and
+  deterministic serialization. The local prover/checker handle universal
+  eigenvariable introduction and existential witnesses. Clause proof nodes
+  must name a clause in the verifier's policy context; the checker validates
+  the instantiated head and body. Alpha-canonical term decoding remains
+  missing.
 - Added strict warning, integer-conversion, stack-protector, fortification,
   and sanitizer build settings.
 - Added this status note and the complete phased implementation plan.
@@ -35,6 +48,8 @@ a production authorization or evidence system.
   an always-available service fabric.
 - There is no Cyberlogic source parser/compiler, canonical policy IR compiler,
   general expressive FOHH checker, or termination analyzer yet.
+- Phase 0 is not complete: payload-level canonical encoders/decoders,
+  conformance byte vectors, and independent decoding are still required.
 - The existing prover/checker code is a narrow prototype and does not yet
   implement the complete selected FOHH and `KB_Q` semantics.
 - Distributed discovery/heartbeat exists, but authenticated asynchronous

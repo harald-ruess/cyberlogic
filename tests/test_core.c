@@ -135,9 +135,108 @@ static void test_capability_bloom(void) {
     printf("[test_core] 256-bit capability discovery Bloom filter OK\n");
 }
 
+static void test_sorted_atomic_unification_and_quantifiers(void) {
+    cl_arena_t arena;
+    cl_arena_init(&arena, 4096U);
+    cl_prover_t prover;
+    cl_prover_init(&prover, &arena, "test", NULL, NULL);
+
+    cl_term_t *principal_var = cl_mk_var(&arena, 10U, 2U, CL_SORT_PRINCIPAL);
+    cl_term_t *integer_var = cl_mk_var(&arena, 11U, 2U, CL_SORT_INT);
+    cl_term_t *alice = cl_mk_const(&arena, "alice", CL_SORT_PRINCIPAL);
+    cl_term_t *wrong_sort = cl_mk_const(&arena, "500", CL_SORT_PRINCIPAL);
+    cl_term_t *left_args[2] = { principal_var, integer_var };
+    cl_term_t *right_args[2] = { alice, wrong_sort };
+    cl_term_t *left = cl_mk_app(&arena, "pair", 2U, left_args, CL_SORT_PROP);
+    cl_term_t *right = cl_mk_app(&arena, "pair", 2U, right_args, CL_SORT_PROP);
+    assert(!cl_unify(&prover, left, right));
+    assert(principal_var->u.var.binding == NULL && integer_var->u.var.binding == NULL);
+
+    assert(!cl_unify(&prover, integer_var, alice));
+    assert(integer_var->u.var.binding == NULL);
+    cl_term_t *same_integer_var = cl_mk_var(&arena, 11U, 2U, CL_SORT_INT);
+    assert(cl_unify(&prover, integer_var, same_integer_var));
+    assert(integer_var->u.var.binding == NULL);
+
+    cl_term_t *bound = cl_mk_var(&arena, 20U, 3U, CL_SORT_INT);
+    cl_term_t *body = cl_mk_app(&arena, "positive", 1U, &bound, CL_SORT_PROP);
+    cl_term_t *forall = cl_mk_quant(&arena, CL_TERM_FORALL, "N", 20U, 3U,
+                                    CL_SORT_INT, body);
+    assert(forall != NULL && cl_term_is_ground(forall));
+    uint8_t digest[CL_HASH_BYTES];
+    assert(cl_term_hash(forall, digest) == 0);
+
+    cl_term_t *escaped = cl_mk_var(&arena, 20U, 4U, CL_SORT_INT);
+    cl_term_t *escaped_body = cl_mk_app(&arena, "positive", 1U, &escaped,
+                                        CL_SORT_PROP);
+    cl_term_t *bad_forall = cl_mk_quant(&arena, CL_TERM_FORALL, "N", 20U, 3U,
+                                        CL_SORT_INT, escaped_body);
+    assert(bad_forall != NULL && !cl_term_is_ground(bad_forall));
+    cl_arena_destroy(&arena);
+    (void)puts("[test_core] PASS: sorted atomic unification and quantifier scope");
+}
+
+static void test_first_order_quantifier_rules(void) {
+    cl_arena_t arena;
+    cl_arena_init(&arena, 8192U);
+    cl_prover_t prover;
+    cl_prover_init(&prover, &arena, "test", NULL, NULL);
+    cl_term_t *alice = cl_mk_const(&arena, "alice", CL_SORT_PRINCIPAL);
+    cl_term_t *fact = cl_mk_app(&arena, "person", 1U, &alice, CL_SORT_PROP);
+    assert(cl_prover_add_clause(&prover, CL_VIS_EXPORT, 0U, fact, NULL) == 0);
+
+    cl_term_t *x = cl_mk_var(&arena, 30U, 0U, CL_SORT_PRINCIPAL);
+    cl_term_t *person_x = cl_mk_app(&arena, "person", 1U, &x, CL_SORT_PROP);
+    cl_term_t *exists = cl_mk_quant(&arena, CL_TERM_EXISTS, "X", 30U, 0U,
+                                    CL_SORT_PRINCIPAL, person_x);
+    cl_proof_t *proof = NULL;
+    assert(cl_prove(&prover, exists, false, &proof));
+    assert(proof != NULL && proof->kind == CL_PROOF_EXISTS_I);
+    cl_trust_store_t program = {
+        .clauses = prover.clauses,
+        .num_clauses = prover.num_clauses
+    };
+    assert(cl_check_proof(&program, NULL, 0U, proof, exists));
+    assert(!cl_check_proof(NULL, NULL, 0U, proof, exists));
+    cl_proof_t *clause_proof = proof->u.exists_i.body_proof;
+    uint8_t saved_clause_id[CL_HASH_BYTES];
+    memcpy(saved_clause_id, clause_proof->u.mp.clause_id, sizeof(saved_clause_id));
+    memset(clause_proof->u.mp.clause_id, 0, sizeof(clause_proof->u.mp.clause_id));
+    assert(!cl_check_proof(&program, NULL, 0U, proof, exists));
+    memcpy(clause_proof->u.mp.clause_id, saved_clause_id, sizeof(saved_clause_id));
+    const cl_term_t *saved_witness = proof->u.exists_i.witness;
+    proof->u.exists_i.witness = cl_mk_const(&arena, "bob", CL_SORT_PRINCIPAL);
+    assert(!cl_check_proof(&program, NULL, 0U, proof, exists));
+    proof->u.exists_i.witness = saved_witness;
+
+    cl_term_t *z = cl_mk_var(&arena, 0U, 0U, CL_SORT_PRINCIPAL);
+    cl_term_t *person_z = cl_mk_app(&arena, "person", 1U, &z, CL_SORT_PROP);
+    cl_term_t *knows = cl_mk_app(&arena, "knows_someone", 0U, NULL, CL_SORT_PROP);
+    assert(cl_prover_add_clause(&prover, CL_VIS_EXPORT, 1U, knows, person_z) == 0);
+    program.num_clauses = prover.num_clauses;
+    proof = NULL;
+    assert(cl_prove(&prover, knows, false, &proof));
+    assert(cl_check_proof(&program, NULL, 0U, proof, knows));
+
+    cl_term_t *y = cl_mk_var(&arena, 31U, 0U, CL_SORT_PRINCIPAL);
+    cl_term_t *person_y = cl_mk_app(&arena, "person", 1U, &y, CL_SORT_PROP);
+    cl_term_t *imp = cl_mk_bin(&arena, CL_TERM_IMP, person_y, person_y);
+    cl_term_t *forall = cl_mk_quant(&arena, CL_TERM_FORALL, "Y", 31U, 0U,
+                                    CL_SORT_PRINCIPAL, imp);
+    proof = NULL;
+    assert(cl_prove(&prover, forall, false, &proof));
+    assert(proof != NULL && proof->kind == CL_PROOF_FORALL_I);
+    assert(cl_check_proof(&program, NULL, 0U, proof, forall));
+
+    cl_arena_destroy(&arena);
+    (void)puts("[test_core] PASS: forall/exists proof introduction and checking");
+}
+
 int main(void) {
     test_policy_hiding_modal_cut();
     test_incremental_smt_lca_sync();
     test_capability_bloom();
+    test_sorted_atomic_unification_and_quantifiers();
+    test_first_order_quantifier_rules();
     return 0;
 }

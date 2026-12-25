@@ -5,6 +5,11 @@ development; the entries below do not imply production readiness.
 
 ## 0.2.0-dev
 
+- Specify the version-1 proof and envelope interface and add strict outer
+  framing plus statement/request-binding validation with malformed-input tests.
+- Add sorted, failure-atomic unification; quantifier term support and local
+  `forall`/`exists` proof introduction; and verifier checks against named
+  policy clauses.
 - Add nonce-bound in-process time-attestation core and deterministic tests.
 - Add loopback-only `cyberlogic-time` TCP development agent with strict,
   bounded framing and signed response verification tests.

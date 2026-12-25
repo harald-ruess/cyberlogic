@@ -14,11 +14,12 @@ typedef enum {
     CL_VIS_PRIVATE = 1  /* Hidden behind modal attestation cut K |> phi  */
 } cl_visibility_t;
 
-typedef struct {
+typedef struct cl_clause {
     cl_visibility_t vis;
     uint16_t        num_vars; /* Number of schematic variables to freshen */
     cl_term_t      *head;     /* Atomic predicate                         */
     cl_term_t      *body;     /* NULL for unit fact, or fohh Goal formula */
+    uint8_t         id[CL_HASH_BYTES];
 } cl_clause_t;
 
 /* Persistent assertion-DAG node for incremental stateful tools (SMT, SQL) */
